@@ -5,20 +5,17 @@ import './index.css';
 import { registerSW } from 'virtual:pwa-register';
 import { initTenantBootstrap } from './tenantBootstrap';
 
-initTenantBootstrap();
+initTenantBootstrap().finally(() => {
+  registerSW({
+    onNeedRefresh() {},
+    onOfflineReady() {
+      console.log('App is ready for offline work');
+    },
+  });
 
-// Register PWA Service Worker manually to ensure fast caching updates
-const updateSW = registerSW({
-  onNeedRefresh() {
-    // We could show a toast here to inform user to refresh for new content
-  },
-  onOfflineReady() {
-    console.log('App is ready for offline work');
-  },
+  createRoot(document.getElementById('root')!).render(
+    <StrictMode>
+      <App />
+    </StrictMode>,
+  );
 });
-
-createRoot(document.getElementById('root')!).render(
-  <StrictMode>
-    <App />
-  </StrictMode>,
-);

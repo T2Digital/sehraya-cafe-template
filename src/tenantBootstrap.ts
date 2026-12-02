@@ -115,6 +115,48 @@ function startDomBrandReplacer(brandName: string) {
   observer.observe(document.body, { childList: true, subtree: true, characterData: true });
 }
 
+function resolvePathSlugPrefix(prefix: string): string | null {
+  if (typeof window === 'undefined') return null;
+  const parts = window.location.pathname.split('/').filter(Boolean);
+  if (parts[0] === prefix && parts[1]) {
+    return decodeURIComponent(parts[1]).trim();
+  }
+  return null;
+}
+
+export async function verifyTenantSsoToken(): Promise<any | null> {
+  if (typeof window === 'undefined') return null;
+  const params = new URLSearchParams(window.location.search);
+  const wantsAdmin =
+    params.get('admin') === '1' ||
+    window.location.hash === '#dashboard' ||
+    window.location.hash === '#admin';
+  const ssoToken = params.get('ssoToken') || '';
+  if (!ssoToken) return null;
+  try {
+    const res = await fetch(`https://t2os.app/api/tenant-auth/verify?token=${encodeURIComponent(ssoToken)}`, {
+      signal: AbortSignal.timeout(4500),
+    });
+    if (!res.ok) return null;
+    const data = await res.json();
+    if (data?.ok && data?.user) {
+      const slug = resolveCafeBrandSlug() || params.get('tenant') || params.get('brandId') || 'default';
+      (window as any).__TENANT_SSO_USER__ = data.user;
+      if (wantsAdmin) (window as any).__TENANT_WANTS_ADMIN__ = true;
+      try {
+        sessionStorage.setItem(`t2_cafe_sso_${slug}`, JSON.stringify(data.user));
+      } catch {}
+      params.delete('ssoToken');
+      params.delete('admin');
+      const nextSearch = params.toString();
+      const nextUrl = `${window.location.pathname}${nextSearch ? `?${nextSearch}` : ''}`;
+      window.history.replaceState(null, '', nextUrl);
+      return data.user;
+    }
+  } catch {}
+  return null;
+}
+
 export async function initTenantBootstrap(): Promise<UniversalTenantConfig | null> {
   let brand: UniversalTenantConfig | null = null;
   try {
@@ -128,7 +170,7 @@ export async function initTenantBootstrap(): Promise<UniversalTenantConfig | nul
   } catch {}
 
   const params = typeof window !== 'undefined' ? new URLSearchParams(window.location.search) : null;
-  const queryBrandId = params?.get('brandId') || params?.get('tenant');
+  const queryBrandId = params?.get('brandId') || params?.get('tenant') || resolvePathSlugPrefix('f');
   if (queryBrandId && (!brand || (brand.slug !== queryBrandId && brand.id !== queryBrandId))) {
     try {
       const res = await fetch(`https://t2os.app/api/public/brand/${encodeURIComponent(queryBrandId)}`, {
@@ -141,18 +183,23 @@ export async function initTenantBootstrap(): Promise<UniversalTenantConfig | nul
     } catch {}
   }
 
-  if (!brand || !brand.name) return null;
-  (window as any).__TENANT_BRAND__ = brand;
-  applyThemeAndMeta(brand);
+  if (brand && brand.name) {
+    (window as any).__TENANT_BRAND__ = brand;
+    applyThemeAndMeta(brand);
 
-  const isDefaultBrand = DEFAULT_TOKENS.some(t => t.toLowerCase() === brand!.name!.trim().toLowerCase());
-  if (!isDefaultBrand && typeof document !== 'undefined') {
-    if (document.body) {
-      startDomBrandReplacer(brand.name);
-    } else {
-      window.addEventListener('DOMContentLoaded', () => startDomBrandReplacer(brand!.name!));
+    const isDefaultBrand = DEFAULT_TOKENS.some(t => t.toLowerCase() === brand!.name!.trim().toLowerCase());
+    if (!isDefaultBrand && typeof document !== 'undefined') {
+      if (document.body) {
+        startDomBrandReplacer(brand.name);
+      } else {
+        window.addEventListener('DOMContentLoaded', () => startDomBrandReplacer(brand!.name!));
+      }
     }
   }
+
+  await verifyTenantSsoToken();
+
+  if (!brand || !brand.name) return null;
 
   if (brand.subscriptionStatus === 'expired') {
     renderGateOverlay(

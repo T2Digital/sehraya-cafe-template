@@ -1,5 +1,5 @@
-import React, { Suspense } from 'react';
-import { BrowserRouter as Router, Routes, Route, Navigate } from 'react-router-dom';
+import React, { Suspense, useEffect } from 'react';
+import { BrowserRouter as Router, Routes, Route, Navigate, useNavigate } from 'react-router-dom';
 import { AuthProvider } from './AuthProvider';
 import { useStore } from './store';
 import { CustomerMenu } from './pages/CustomerMenu';
@@ -47,6 +47,22 @@ function ProtectedRoute({ children, allowedRoles }: { children: React.ReactNode,
   return <>{children}</>;
 }
 
+function SsoAdminRedirector() {
+  const { user, isAuthReady } = useStore();
+  const navigate = useNavigate();
+
+  useEffect(() => {
+    if (!isAuthReady || !user || user.role !== 'admin') return;
+    if (typeof window !== 'undefined' && (window as any).__TENANT_WANTS_ADMIN__) {
+      (window as any).__TENANT_WANTS_ADMIN__ = false;
+      const search = window.location.search || '';
+      navigate(`/admin${search}`, { replace: true });
+    }
+  }, [user, isAuthReady, navigate]);
+
+  return null;
+}
+
 export default function App() {
   return (
     <AuthProvider>
@@ -54,6 +70,7 @@ export default function App() {
       <NotificationManager />
       <PWAInstallPrompt />
       <Router>
+        <SsoAdminRedirector />
         <FloatingAdminButton />
         <Suspense fallback={<div className="min-h-screen flex items-center justify-center bg-bg-dark text-primary"><div className="w-12 h-12 border-4 border-primary border-t-transparent rounded-full animate-spin"></div></div>}>
           <Routes>

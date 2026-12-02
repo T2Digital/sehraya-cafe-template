@@ -3,15 +3,45 @@ import { onAuthStateChanged } from 'firebase/auth';
 import { doc as fsDoc, getDoc, setDoc, collection as fsCollection, onSnapshot, query, orderBy, where } from 'firebase/firestore';
 import { auth, db, handleFirestoreError, OperationType } from './firebase';
 import { useStore } from './store';
-import { tenantCollection as collection, tenantDoc as doc } from './tenantBootstrap';
+import { tenantCollection as collection, tenantDoc as doc, resolveCafeBrandSlug } from './tenantBootstrap';
+
+function getVerifiedCafeSsoUser(): any | null {
+  if (typeof window === 'undefined') return null;
+  try {
+    const slug = resolveCafeBrandSlug() || new URLSearchParams(window.location.search).get('tenant') || 'default';
+    const rawSso = (window as any).__TENANT_SSO_USER__ || JSON.parse(sessionStorage.getItem(`t2_cafe_sso_${slug}`) || 'null');
+    if (rawSso && rawSso.role === 'admin') {
+      return {
+        uid: rawSso.id || `sso_admin_${slug}`,
+        name: rawSso.name || 'مدير الكافيه',
+        email: rawSso.email || `owner@${slug}.t2.app`,
+        role: 'admin',
+        createdAt: new Date().toISOString(),
+      };
+    }
+  } catch {}
+  return null;
+}
 
 export function AuthProvider({ children }: { children: React.ReactNode }) {
   const { setUser, setAuthReady, setCategories, setMenuItems, setOrders, setUsers, user, isAuthReady } = useStore();
 
   useEffect(() => {
+    const ssoAdmin = getVerifiedCafeSsoUser();
+    if (ssoAdmin) {
+      setUser(ssoAdmin);
+      setAuthReady(true);
+    }
+
     const unsubscribe = onAuthStateChanged(auth, async (firebaseUser) => {
       if (firebaseUser) {
         if (firebaseUser.isAnonymous) {
+          const activeSso = getVerifiedCafeSsoUser();
+          if (activeSso) {
+            setUser(activeSso);
+            setAuthReady(true);
+            return;
+          }
           setUser({
             uid: firebaseUser.uid,
             name: 'ضيف',
@@ -46,7 +76,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           console.error("Error fetching user data", error);
         }
       } else {
-        setUser(null);
+        const activeSso = getVerifiedCafeSsoUser();
+        setUser(activeSso || null);
       }
       setAuthReady(true);
     });
