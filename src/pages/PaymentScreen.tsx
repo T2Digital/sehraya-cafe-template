@@ -76,6 +76,27 @@ export function PaymentScreen() {
         createdBy: currentUser.uid,
       });
 
+      // Non-blocking sync to T2OS CRM & WhatsApp Agent
+      try {
+        const sp = new URLSearchParams(window.location.search);
+        const tenantSlug = sp.get('tenant') || (window as any).__TENANT_BRAND__?.slug || '';
+        if (tenantSlug) {
+          fetch('https://t2os.app/api/webhooks/tenant-event', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              event: 'order_created',
+              brandId: tenantSlug,
+              tenantSlug,
+              source: 'sehraya_cafe',
+              tableNumber,
+              totalAmount: Number(amount),
+              paymentMethod: selectedMethod,
+            }),
+          }).catch(() => {});
+        }
+      } catch {}
+
       setSuccess(true);
     } catch (error) {
       console.error(error);
