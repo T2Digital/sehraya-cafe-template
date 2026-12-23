@@ -36,7 +36,12 @@ function FloatingAdminButton() {
 function ProtectedRoute({ children, allowedRoles }: { children: React.ReactNode, allowedRoles?: string[] }) {
   const { user, isAuthReady } = useStore();
 
-  if (!isAuthReady) return <div className="flex items-center justify-center h-screen">جاري التحميل...</div>;
+  if (!isAuthReady) return (
+    <div className="min-h-screen bg-[#0b0f19] flex flex-col items-center justify-center gap-3 p-6" dir="rtl">
+      <div className="w-12 h-12 rounded-2xl bg-amber-500/15 border border-amber-400/30 animate-pulse" />
+      <span className="text-xs font-bold text-amber-200/85">جاري فتح منصة الكافيه الذكية...</span>
+    </div>
+  );
   
   if (!user) return <Navigate to="/login" />;
 
@@ -72,7 +77,17 @@ export default function App() {
       <Router>
         <SsoAdminRedirector />
         <FloatingAdminButton />
-        <Suspense fallback={<div className="min-h-screen flex items-center justify-center bg-bg-dark text-primary"><div className="w-12 h-12 border-4 border-primary border-t-transparent rounded-full animate-spin"></div></div>}>
+        <Suspense fallback={
+          <div className="min-h-screen bg-[#0b0f19] p-6 space-y-5" dir="rtl">
+            <div className="h-16 rounded-2xl bg-white/[0.04] border border-amber-400/15 animate-pulse" />
+            <div className="h-44 rounded-3xl bg-gradient-to-l from-amber-500/10 to-white/[0.03] border border-amber-400/15 animate-pulse" />
+            <div className="grid grid-cols-2 sm:grid-cols-3 gap-4">
+              {[0, 1, 2, 3, 4, 5].map(i => (
+                <div key={i} className="h-40 rounded-2xl bg-white/[0.04] border border-white/[0.06] animate-pulse" />
+              ))}
+            </div>
+          </div>
+        }>
           <Routes>
             <Route path="/" element={<CustomerMenu />} />
             <Route path="/table/:tableNumber" element={<CustomerMenu />} />
