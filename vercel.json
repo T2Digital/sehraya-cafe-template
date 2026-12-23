@@ -1,7 +1,7 @@
 {
   "rewrites": [
     {
-      "source": "/(.*)",
+      "source": "/((?!manifest\\.json|sw\\.js|workbox-.*|assets/.*|favicon\\.ico|robots\\.txt).*)",
       "destination": "/index.html"
     }
   ]
